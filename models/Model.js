@@ -21,7 +21,7 @@ const modelSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ["female", "male"],
+    enum: ["female", "male", "plus-size"],
     default: "female"
   },
   imgUrl: {
