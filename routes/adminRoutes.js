@@ -18,44 +18,25 @@ router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body
     
-    // Validate input
     if (!email || !password) {
-      console.log("❌ Missing email or password")
       return res.status(400).json({ error: "Email and password are required" })
     }
     
-    // Find admin
-    console.log("🔍 Searching for admin:", email)
     const admin = await Admin.findOne({ email })
-    
     if (!admin) {
-      console.log("❌ Admin not found")
       return res.status(401).json({ error: "Invalid credentials" })
     }
     
-    console.log("✅ Admin found:", admin.email)
-    console.log("🔐 Checking password...")
-    
-    // Check password
     const isMatch = await admin.comparePassword(password)
-    
     if (!isMatch) {
-      console.log("❌ Password incorrect")
       return res.status(401).json({ error: "Invalid credentials" })
     }
     
-    console.log("✅ Password matched!")
-    
-    // Generate token
     const token = jwt.sign(
       { id: admin._id, email: admin.email, role: admin.role },
       process.env.JWT_SECRET || "runway3223",
       { expiresIn: "7d" }
     )
-    
-    console.log("🎫 Token generated")
-    console.log("✅ Login successful!")
-    console.log("=".repeat(50))
     
     res.json({
       success: true,
@@ -70,11 +51,7 @@ router.post("/login", async (req, res) => {
     
   } catch (error) {
     console.error("❌ Login error:", error)
-    console.error("Stack:", error.stack)
-    res.status(500).json({ 
-      error: error.message,
-      stack: process.env.NODE_ENV === "development" ? error.stack : undefined
-    })
+    res.status(500).json({ error: error.message })
   }
 })
 
@@ -115,7 +92,7 @@ router.get("/stats", authMiddleware, async (req, res) => {
   }
 })
 
-// ============ GET SUBMISSIONS ============
+// ============ SUBMISSIONS ============
 router.get("/submissions", authMiddleware, async (req, res) => {
   try {
     const submissions = await Submission.find().sort({ createdAt: -1 })
@@ -126,7 +103,6 @@ router.get("/submissions", authMiddleware, async (req, res) => {
   }
 })
 
-// ============ UPDATE SUBMISSION STATUS ============
 router.put("/submissions/status", authMiddleware, async (req, res) => {
   try {
     const { id, status } = req.body
@@ -146,7 +122,6 @@ router.put("/submissions/status", authMiddleware, async (req, res) => {
   }
 })
 
-// ============ DELETE SUBMISSION ============
 router.delete("/submissions/delete", authMiddleware, async (req, res) => {
   try {
     const { id } = req.body
@@ -162,6 +137,8 @@ router.delete("/submissions/delete", authMiddleware, async (req, res) => {
 })
 
 // ============ MODELS CRUD ============
+
+// GET all models
 router.get("/models", authMiddleware, async (req, res) => {
   try {
     const models = await Model.find().sort({ createdAt: -1 })
@@ -172,32 +149,26 @@ router.get("/models", authMiddleware, async (req, res) => {
   }
 })
 
-// ✅ FIXED - Add Model with better error handling
+// ADD model - POST
 router.post("/models/add", authMiddleware, uploadModel.single('img'), async (req, res) => {
   console.log("📥 Add model request received")
   console.log("Request body:", req.body)
-  console.log("Request file:", req.file)
   
   try {
     const { name, city, age, height, category } = req.body
     
-    // Validate required fields
     if (!name || !city) {
-      console.log("❌ Missing name or city")
       return res.status(400).json({ error: "Name and city are required" })
     }
     
     let imgUrl = req.body.imgUrl
     if (req.file) {
-      imgUrl = req.file.path // Cloudinary URL
+      imgUrl = req.file.path
     }
     
     if (!imgUrl) {
-      console.log("❌ Missing image URL")
       return res.status(400).json({ error: "Image URL is required" })
     }
-    
-    console.log("✅ Creating model:", { name, city, age, height, category, imgUrl })
     
     const model = new Model({
       name,
@@ -218,11 +189,11 @@ router.post("/models/add", authMiddleware, uploadModel.single('img'), async (req
   }
 })
 
-// ✅ FIXED - Update Model
-router.put("/models/update", authMiddleware, uploadModel.single('img'), async (req, res) => {
+// ✅ UPDATE model - BOTH PUT AND POST SUPPORTED
+const updateModelHandler = async (req, res) => {
   console.log("📥 Update model request received")
+  console.log("Method:", req.method)
   console.log("Request body:", req.body)
-  console.log("Request file:", req.file)
   
   try {
     const { id, name, city, age, height, category } = req.body
@@ -242,7 +213,7 @@ router.put("/models/update", authMiddleware, uploadModel.single('img'), async (r
     if (height) model.height = height
     if (category) model.category = category
     if (req.file) {
-      model.imgUrl = req.file.path // New image uploaded
+      model.imgUrl = req.file.path
     }
     
     await model.save()
@@ -253,9 +224,13 @@ router.put("/models/update", authMiddleware, uploadModel.single('img'), async (r
     console.error("❌ Update model error:", error)
     res.status(500).json({ error: error.message })
   }
-})
+}
 
-// ✅ FIXED - Delete Model
+// Support both PUT and POST for update
+router.put("/models/update", authMiddleware, uploadModel.single('img'), updateModelHandler)
+router.post("/models/update", authMiddleware, uploadModel.single('img'), updateModelHandler)
+
+// DELETE model
 router.delete("/models/delete", authMiddleware, async (req, res) => {
   console.log("📥 Delete model request received")
   console.log("Request body:", req.body)
